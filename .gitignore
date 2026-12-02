@@ -207,6 +207,7 @@ cython_debug/
 # .vscode/
 # Temporary file for partial code execution
 tempCodeRunnerFile.py
+*.code-workspace
 
 # Ruff stuff:
 .ruff_cache/
@@ -221,3 +222,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Output
+output/
+downloads/
