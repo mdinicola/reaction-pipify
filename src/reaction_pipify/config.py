@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 from typing import Annotated
+
 from cyclopts import Parameter
 
-from .models import RunMode, PipPosition, FFmpegRuntime
+from .models import FFmpegRuntime, PipPosition, RunMode
 
 
 @dataclass(frozen=True)
@@ -83,3 +84,6 @@ class AppConfig:
     vaapi_device: Annotated[
         str, Parameter(help="Path to the VAAPI device.  Used with video_encoder=h264_vaapi")
     ] = "/dev/dri/renderD128"
+
+
+DEFAULT_CONFIG = AppConfig()

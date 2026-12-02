@@ -1,9 +1,9 @@
 from typing import Annotated
+
 from cyclopts import App, Parameter, Token
 
-from .config import AppConfig
+from .config import DEFAULT_CONFIG, AppConfig
 from .models import Timestamp
-
 
 app = App()
 
@@ -55,7 +55,7 @@ def main(
             accepts_keys=False,
         ),
     ],
-    app_config: Annotated[AppConfig, Parameter(name="*")] = AppConfig(),
+    app_config: Annotated[AppConfig, Parameter(name="*")] = DEFAULT_CONFIG,
 ) -> None:
 
     print(f"base file: {base_file}")
