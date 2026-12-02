@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
@@ -48,6 +47,4 @@ class Timestamp:
                 )
             )
         except ValueError as exc:
-            raise ValueError(
-                f"Invalid timestamp: {value!r}. Expected HH:MM:SS[.mmm]"
-            ) from exc
+            raise ValueError(f"Invalid timestamp: {value!r}. Expected HH:MM:SS[.mmm]") from exc

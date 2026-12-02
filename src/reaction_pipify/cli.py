@@ -14,52 +14,59 @@ def _parse_timestamp(_type, tokens: list[Token]) -> Timestamp:
 
 @app.default
 def main(
-   *,
+    *,
     base_file: Annotated[
-        str, 
-        Parameter(alias="--base", help="File to use for the base video.  Usually the reaction video")
+        str,
+        Parameter(
+            alias="--base", help="File to use for the base video.  Usually the reaction video"
+        ),
     ],
     pip_file: Annotated[
-        str, 
-        Parameter(alias="--pip", help="File to use for the overlay video.  " \
-            "Usually the original video")
+        str,
+        Parameter(
+            alias="--pip", help="File to use for the overlay video.  Usually the original video"
+        ),
     ],
     output_file: Annotated[
-        str | None, 
-        Parameter(alias="-o", help="Name for the combined video file.  It will be written to the folder" \
-            "defined in --source-dir")
+        str | None,
+        Parameter(
+            alias="-o",
+            help="Name for the combined video file.  It will be written to the folder"
+            "defined in --source-dir",
+        ),
     ] = None,
     pip_start: Annotated[
         Timestamp,
-        Parameter(alias="--start", 
-                  help="Time to start the overlay video.  Format is 'HH:MM:SS.mmm'",
-                  converter=_parse_timestamp,
-                  n_tokens=1,
-                  accepts_keys=False
-        )
+        Parameter(
+            alias="--start",
+            help="Time to start the overlay video.  Format is 'HH:MM:SS.mmm'",
+            converter=_parse_timestamp,
+            n_tokens=1,
+            accepts_keys=False,
+        ),
     ],
     pip_end: Annotated[
-        Timestamp, 
-        Parameter(alias="--end", 
-                  help="Time to stop the overlay video.  Format is 'HH:MM:SS.mmm",
-                  converter=_parse_timestamp,
-                  n_tokens=1,
-                  accepts_keys=False
-        )
+        Timestamp,
+        Parameter(
+            alias="--end",
+            help="Time to stop the overlay video.  Format is 'HH:MM:SS.mmm",
+            converter=_parse_timestamp,
+            n_tokens=1,
+            accepts_keys=False,
+        ),
     ],
-    app_config: Annotated[
-       AppConfig, Parameter(name="*")
-    ] = AppConfig()
+    app_config: Annotated[AppConfig, Parameter(name="*")] = AppConfig(),
 ) -> None:
-    
-    print(f'base file: {base_file}')
-    print(f'pip file: {pip_file}')
-    print(f'output file: {output_file}')
-    
-    print(pip_start.text, pip_start.seconds, pip_start.ms)  
+
+    print(f"base file: {base_file}")
+    print(f"pip file: {pip_file}")
+    print(f"output file: {output_file}")
+
+    print(pip_start.text, pip_start.seconds, pip_start.ms)
     print(pip_end.text, pip_end.seconds, pip_end.ms)
 
     print(app_config)
 
+
 if __name__ == "__main__":
-  app()
+    app()
