@@ -19,7 +19,7 @@ class PipPosition(StrEnum):
 
 class FFmpegRuntime(StrEnum):
     DOCKER = "docker"
-    NATIVE = "native"
+    HOST = "host"
 
 
 @dataclass(frozen=True)
@@ -30,11 +30,28 @@ class Timestamp:
 
     @classmethod
     def from_timedelta(cls, td: timedelta) -> Timestamp:
-        seconds = td.total_seconds()
-        ms = td / timedelta(milliseconds=1)
+        seconds: float = td.total_seconds()
+        ms: int = round(td / timedelta(milliseconds=1))
         hours, rem = divmod(seconds, 3600)
         minutes, secs = divmod(rem, 60)
         return cls(f"{int(hours):02d}:{int(minutes):02d}:{secs:06.3f}", seconds, ms)
+
+    @classmethod
+    def from_string(cls, value: str) -> Timestamp:
+        try:
+            hours, minutes, seconds = value.split(":")
+
+            return cls.from_timedelta(
+                timedelta(
+                    hours=int(hours),
+                    minutes=int(minutes),
+                    seconds=float(seconds),
+                )
+            )
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid timestamp: {value!r}. Expected HH:MM:SS[.mmm]"
+            ) from exc
     
 
 @dataclass(frozen=True)

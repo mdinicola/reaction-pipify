@@ -1,10 +1,14 @@
 from datetime import timedelta
 from typing import Annotated
-from cyclopts import App, Parameter
+from cyclopts import App, Parameter, Token
 
 from .config import AppConfig, Timestamp
 
 app = App()
+
+
+def _parse_timestamp(_type, tokens: list[Token]) -> Timestamp:
+    return Timestamp.from_string(tokens[0].value)
 
 
 @app.default
@@ -25,12 +29,22 @@ def main(
             "defined in --source-dir")
     ],
     pip_start: Annotated[
-        timedelta,
-        Parameter(alias="--start", help="Time to start the overlay video.  Format is 'HH:MM:SS.mmm'")
+        Timestamp,
+        Parameter(alias="--start", 
+                  help="Time to start the overlay video.  Format is 'HH:MM:SS.mmm'",
+                  converter=_parse_timestamp,
+                  n_tokens=1,
+                  accepts_keys=False
+        )
     ],
     pip_end: Annotated[
-        timedelta, 
-        Parameter(alias="--end", help="Time to stop the overlay video.  Format is 'HH:MM:SS.mmm")
+        Timestamp, 
+        Parameter(alias="--end", 
+                  help="Time to stop the overlay video.  Format is 'HH:MM:SS.mmm",
+                  converter=_parse_timestamp,
+                  n_tokens=1,
+                  accepts_keys=False
+        )
     ],
     app_config: Annotated[
        AppConfig, Parameter(name="*")
@@ -41,11 +55,8 @@ def main(
     print(f'pip file: {pip_file}')
     print(f'output file: {output_file}')
     
-    pip_start_ts: Timestamp = Timestamp.from_timedelta(pip_start)
-    print(pip_start_ts.text, pip_start_ts.seconds, pip_start_ts.ms)  
-
-    pip_end_ts: Timestamp = Timestamp.from_timedelta(pip_end)
-    print(pip_end_ts.text, pip_end_ts.seconds, pip_end_ts.ms)
+    print(pip_start.text, pip_start.seconds, pip_start.ms)  
+    print(pip_end.text, pip_end.seconds, pip_end.ms)
 
     print(app_config)
 
