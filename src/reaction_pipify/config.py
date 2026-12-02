@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Annotated
 
 from cyclopts import Parameter
@@ -48,7 +49,7 @@ class AppConfig:
     ] = PipPosition.BOTTOM_RIGHT
 
     preview: Annotated[
-        int, Parameter(alias="-p", help="Generate a preview for the specified number of seconds")
+        int, Parameter(help="Generate a preview for the specified number of seconds")
     ] = 60
 
     ffmpeg_runtime: Annotated[
@@ -86,4 +87,14 @@ class AppConfig:
     ] = "/dev/dri/renderD128"
 
 
+class Profile(StrEnum):
+    DEFAULT = "default"
+    TEST = "test"
+
+
 DEFAULT_CONFIG = AppConfig()
+
+PROFILES: dict[Profile, dict[str, object]] = {
+    Profile.DEFAULT: {},
+    Profile.TEST: {"pip-volume": 0.3, "audio-bitrate": "64k"},
+}
