@@ -24,10 +24,10 @@ def main(
             "Usually the original video")
     ],
     output_file: Annotated[
-        str, 
-        Parameter(alias="-o", help="Name for the combined video file.  It will be output to the folder" \
+        str | None, 
+        Parameter(alias="-o", help="Name for the combined video file.  It will be written to the folder" \
             "defined in --source-dir")
-    ],
+    ] = None,
     pip_start: Annotated[
         Timestamp,
         Parameter(alias="--start", 
