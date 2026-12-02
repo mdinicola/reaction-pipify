@@ -12,6 +12,11 @@ def _parse_timestamp(_type, tokens: list[Token]) -> Timestamp:
     return Timestamp.from_string(tokens[0].value)
 
 
+@app.meta.default
+def launcher(*tokens: Annotated[str, Parameter(show=False, allow_leading_hyphen=True)]) -> None:
+    app(tokens)
+
+
 @app.default
 def main(
     *,
@@ -68,5 +73,5 @@ def main(
     print(app_config)
 
 
-if __name__ == "__main__":
-    app()
+def run() -> None:
+    app.meta()
