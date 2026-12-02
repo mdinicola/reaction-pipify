@@ -1,9 +1,9 @@
 from typing import Annotated
 
 from cyclopts import App, Parameter, Token
-from cyclopts.config import Dict
+from cyclopts.config import Toml
 
-from .config import DEFAULT_CONFIG, PROFILES, AppConfig, Profile
+from .config import DEFAULT_CONFIG, AppConfig
 from .models import Timestamp
 
 app = App()
@@ -16,11 +16,9 @@ def _parse_timestamp(_type, tokens: list[Token]) -> Timestamp:
 @app.meta.default
 def launcher(
     *tokens: Annotated[str, Parameter(show=False, allow_leading_hyphen=True)],
-    profile: Annotated[
-        Profile, Parameter(alias="-p", help="Config profile to use")
-    ] = Profile.DEFAULT,
+    profile: Annotated[str, Parameter(alias="-p", help="Config profile to use")] = "default",
 ) -> None:
-    app.config = Dict(PROFILES[profile])
+    app.config = Toml("config.toml", root_keys=("profiles", profile), must_exist=True)
     app(tokens)
 
 

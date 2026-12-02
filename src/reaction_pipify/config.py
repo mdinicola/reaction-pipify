@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import Annotated
 
 from cyclopts import Parameter
@@ -87,14 +86,4 @@ class AppConfig:
     ] = "/dev/dri/renderD128"
 
 
-class Profile(StrEnum):
-    DEFAULT = "default"
-    TEST = "test"
-
-
 DEFAULT_CONFIG = AppConfig()
-
-PROFILES: dict[Profile, dict[str, object]] = {
-    Profile.DEFAULT: {},
-    Profile.TEST: {"pip-volume": 0.3, "audio-bitrate": "64k"},
-}
