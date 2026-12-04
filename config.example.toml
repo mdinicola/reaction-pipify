@@ -1,0 +1,17 @@
+# Example config file
+# Place in %appdata%\reaction-pipify\config.toml on Windows
+# or ~/.config/reaction-pipify/config.toml on Linux
+
+# Parameters listed in default profile are inherited by other profiles unless overridden
+
+[profile.default]
+source-dir = "C:\\Users\\Mike\\Videos"
+
+[profile.test]
+pip-volume = 0.5
+pip-position = "top-left"
+
+[profile.test2]
+source-dir = "C:\\Videos"
+ffmpeg-runtime = "host"
+video-encoder = "libx264"

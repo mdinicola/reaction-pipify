@@ -1,8 +1,12 @@
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated
 
 from cyclopts import Parameter
+from cyclopts.config import Toml
+from platformdirs import user_config_path
 
+from .defaults import DEFAULT_CONFIG_FILE, DEFAULT_PROFILE
 from .models import FFmpegRuntime, PipPosition, RunMode
 
 
@@ -86,4 +90,58 @@ class AppConfig:
     ] = "/dev/dri/renderD128"
 
 
-DEFAULT_CONFIG = AppConfig()
+DEFAULT_APP_CONFIG = AppConfig()
+
+
+def find_config_file() -> Path | None:
+    path = (
+        user_config_path(appname="reaction-pipify", appauthor=False, roaming=True)
+        / DEFAULT_CONFIG_FILE
+    )
+
+    return path if path.is_file() else None
+
+
+def validate_config(
+    config_file: Path | None = None, profile: str = DEFAULT_PROFILE, **kwargs
+) -> None:
+    if config_file is not None:
+        data = Toml(config_file, must_exist=True)
+        profiles = data.config.get("profile", {})
+
+        if profile != DEFAULT_PROFILE and profile not in profiles:
+            available = ", ".join(sorted(profiles)) or "none"
+            raise ValueError(
+                f"Profile '{profile}' not found in {config_file}. Available: {available}"
+            )
+    elif profile != DEFAULT_PROFILE:
+        raise ValueError(f"No configuration file detected.  Cannot load profile '{profile}'.")
+
+
+def load_config(config_file: Path | None, profile: str) -> list[Toml]:
+    if config_file is None:
+        config_file = find_config_file()
+
+    validate_config(config_file=config_file, profile=profile)
+
+    if config_file is not None:
+        configs = [
+            Toml(
+                config_file,
+                root_keys=["profile", profile],
+                must_exist=True,
+            )
+        ]
+
+        if profile != DEFAULT_PROFILE:
+            configs.append(
+                Toml(
+                    config_file,
+                    root_keys=["profile", DEFAULT_PROFILE],
+                    must_exist=True,
+                )
+            )
+    else:
+        configs = []
+
+    return configs

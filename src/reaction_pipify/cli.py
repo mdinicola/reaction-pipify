@@ -1,9 +1,10 @@
+from pathlib import Path
 from typing import Annotated
 
-from cyclopts import App, Parameter, Token
-from cyclopts.config import Toml
+from cyclopts import App, CycloptsPanel, Parameter, Token, validators
 
-from .config import DEFAULT_CONFIG, AppConfig
+from .config import DEFAULT_APP_CONFIG, AppConfig, load_config
+from .defaults import DEFAULT_PROFILE
 from .models import Timestamp
 
 app = App()
@@ -16,9 +17,22 @@ def _parse_timestamp(_type, tokens: list[Token]) -> Timestamp:
 @app.meta.default
 def launcher(
     *tokens: Annotated[str, Parameter(show=False, allow_leading_hyphen=True)],
-    profile: Annotated[str, Parameter(alias="-p", help="Config profile to use")] = "default",
+    config_file: Annotated[
+        Path | None,
+        Parameter(
+            alias="-c",
+            help="Config file to use",
+            validator=validators.Path(exists=True, dir_okay=False, ext="toml"),
+        ),
+    ] = None,
+    profile: Annotated[str, Parameter(alias="-p", help="Config profile to use")] = DEFAULT_PROFILE,
 ) -> None:
-    app.config = Toml("config.toml", root_keys=("profiles", profile), must_exist=True)
+
+    try:
+        app.config = load_config(config_file=config_file, profile=profile)
+    except (OSError, ValueError) as e:
+        app.error_console.print(CycloptsPanel(str(e), title="Error", style="red"))
+        raise SystemExit(1) from None
     app(tokens)
 
 
@@ -65,7 +79,7 @@ def main(
             accepts_keys=False,
         ),
     ],
-    app_config: Annotated[AppConfig, Parameter(name="*")] = DEFAULT_CONFIG,
+    app_config: Annotated[AppConfig, Parameter(name="*")] = DEFAULT_APP_CONFIG,
 ) -> None:
 
     print(f"base file: {base_file}")
