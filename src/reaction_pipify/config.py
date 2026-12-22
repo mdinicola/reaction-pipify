@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated
 
@@ -6,8 +6,9 @@ from cyclopts import Parameter
 from cyclopts.config import Toml
 from platformdirs import user_config_path
 
+from .compositor import EncodingOptions, PipOptions
 from .defaults import DEFAULT_CONFIG_FILE, DEFAULT_PROFILE
-from .models import FFmpegRuntime, PipPosition, RunMode
+from .models import RunMode
 
 
 @dataclass(frozen=True)
@@ -31,63 +32,15 @@ class AppConfig:
         ),
     ] = None
 
-    pip_volume: Annotated[
-        float, Parameter(alias="--pip-vol", help="Volume percentage of the overlay video")
-    ] = 0.7
-
-    pip_width: Annotated[
-        int, Parameter(alias="--width", help="Width of the overlay video in pixels")
-    ] = 976
-
-    pip_offset_x: Annotated[
-        int, Parameter(alias="--pip-x", help="Horizontal offset of the overlay video in pixels")
-    ] = 40
-
-    pip_offset_y: Annotated[
-        int, Parameter(alias="--pip-y", help="Vertical offset of the overlay video in pixels")
-    ] = 40
-
-    pip_position: Annotated[
-        PipPosition, Parameter(alias="--pip-pos", help="Quadrant position of the overlay video")
-    ] = PipPosition.BOTTOM_RIGHT
-
     preview: Annotated[
         int, Parameter(help="Generate a preview for the specified number of seconds")
     ] = 60
 
-    ffmpeg_runtime: Annotated[
-        FFmpegRuntime,
-        Parameter(help="FFMpeg execution environment .e.g Docker or natively run on host machine"),
-    ] = FFmpegRuntime.DOCKER
+    pip_options: Annotated[PipOptions, Parameter(name="*")] = field(default_factory=PipOptions)
 
-    video_encoder: Annotated[
-        str,
-        Parameter(
-            help="Video encoder to use e.g. h264_vaapi (GPU encoding) or libx264 (CPU encoding)"
-        ),
-    ] = "h264_vaapi"
-
-    video_qp: Annotated[
-        int,
-        Parameter(
-            help="Video quantization parameter (0-51, lower is better)."
-            "Used with video_encoder=h264_vaapi for GPU encoding"
-        ),
-    ] = 28
-
-    video_crf: Annotated[
-        int,
-        Parameter(
-            help="Video constant rate factor (0-51, lower is better)."
-            "Used with video_encoder=libx264 for CPU encoding"
-        ),
-    ] = 23
-
-    audio_bitrate: Annotated[str, Parameter(help="Audio bitrate in kbps")] = "192k"
-
-    vaapi_device: Annotated[
-        str, Parameter(help="Path to the VAAPI device.  Used with video_encoder=h264_vaapi")
-    ] = "/dev/dri/renderD128"
+    encoding_options: Annotated[EncodingOptions, Parameter(name="*")] = field(
+        default_factory=EncodingOptions
+    )
 
 
 DEFAULT_APP_CONFIG = AppConfig()

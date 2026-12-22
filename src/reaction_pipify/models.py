@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
 
+from cyclopts import Token
+
 
 class RunMode(StrEnum):
     PLAN = "plan"
@@ -48,3 +50,7 @@ class Timestamp:
             )
         except ValueError as exc:
             raise ValueError(f"Invalid timestamp: {value!r}. Expected HH:MM:SS[.mmm]") from exc
+
+    @classmethod
+    def from_tokens(cls, tokens: list[Token]) -> Timestamp:
+        return cls.from_string(tokens[0].value)

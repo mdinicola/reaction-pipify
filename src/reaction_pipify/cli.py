@@ -1,17 +1,13 @@
 from pathlib import Path
 from typing import Annotated
 
-from cyclopts import App, CycloptsPanel, Parameter, Token, validators
+from cyclopts import App, CycloptsPanel, Parameter, validators
 
+from .compositor import CompositionRequest
 from .config import DEFAULT_APP_CONFIG, AppConfig, load_config
 from .defaults import DEFAULT_PROFILE
-from .models import Timestamp
 
 app = App()
-
-
-def _parse_timestamp(_type, tokens: list[Token]) -> Timestamp:
-    return Timestamp.from_string(tokens[0].value)
 
 
 @app.meta.default
@@ -38,56 +34,25 @@ def launcher(
 
 @app.default
 def main(
-    *,
-    base_file: Annotated[
-        str,
-        Parameter(
-            alias="--base", help="File to use for the base video.  Usually the reaction video"
-        ),
-    ],
-    pip_file: Annotated[
-        str,
-        Parameter(
-            alias="--pip", help="File to use for the overlay video.  Usually the original video"
-        ),
-    ],
-    output_file: Annotated[
-        str | None,
-        Parameter(
-            alias="-o",
-            help="Name for the combined video file.  It will be written to the folder"
-            "defined in --source-dir",
-        ),
-    ] = None,
-    pip_start: Annotated[
-        Timestamp,
-        Parameter(
-            alias="--start",
-            help="Time to start the overlay video.  Format is 'HH:MM:SS.mmm'",
-            converter=_parse_timestamp,
-            n_tokens=1,
-            accepts_keys=False,
-        ),
-    ],
-    pip_end: Annotated[
-        Timestamp,
-        Parameter(
-            alias="--end",
-            help="Time to stop the overlay video.  Format is 'HH:MM:SS.mmm",
-            converter=_parse_timestamp,
-            n_tokens=1,
-            accepts_keys=False,
-        ),
-    ],
+    *,  # subsequent parameters are keyword-only, not positional
+    composition_request: Annotated[CompositionRequest, Parameter(name="*")],
     app_config: Annotated[AppConfig, Parameter(name="*")] = DEFAULT_APP_CONFIG,
 ) -> None:
 
-    print(f"base file: {base_file}")
-    print(f"pip file: {pip_file}")
-    print(f"output file: {output_file}")
+    print(f"base file: {composition_request.base_file}")
+    print(f"pip file: {composition_request.pip_file}")
+    print(f"output file: {composition_request.output_file}")
 
-    print(pip_start.text, pip_start.seconds, pip_start.ms)
-    print(pip_end.text, pip_end.seconds, pip_end.ms)
+    print(
+        composition_request.pip_start.text,
+        composition_request.pip_start.seconds,
+        composition_request.pip_start.ms,
+    )
+    print(
+        composition_request.pip_end.text,
+        composition_request.pip_end.seconds,
+        composition_request.pip_end.ms,
+    )
 
     print(app_config)
 
