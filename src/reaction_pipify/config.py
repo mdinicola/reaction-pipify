@@ -8,33 +8,18 @@ from platformdirs import user_config_path
 
 from .compositor import EncodingOptions, PipOptions
 from .defaults import DEFAULT_CONFIG_FILE, DEFAULT_PROFILE
-from .models import RunMode
 
 
 @dataclass(frozen=True)
 class AppConfig:
-    mode: Annotated[
-        RunMode,
-        Parameter(
-            alias="-m",
-            help="Mode to run in.  "
-            "'plan' mode outputs the commands for manual rendering on another machine.  "
-            "'render' mode runs the commands directly on the host machine to render the video",
-        ),
-    ] = RunMode.PLAN
-
     source_dir: Annotated[
         str | None,
         Parameter(
             alias=["--src-dir", "-s"],
-            help="Folder containing source files.  "
+            help="Folder containing source files"
             "Must contain both the base and pip overlay video in the same folder",
         ),
     ] = None
-
-    preview: Annotated[
-        int, Parameter(help="Generate a preview for the specified number of seconds")
-    ] = 60
 
     pip_options: Annotated[PipOptions, Parameter(name="*")] = field(default_factory=PipOptions)
 

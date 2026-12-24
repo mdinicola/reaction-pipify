@@ -7,7 +7,7 @@ from .models import FFmpegRuntime, PipPosition, Timestamp
 
 
 @dataclass(frozen=True)
-class CompositionRequest:
+class CompositionInputs:
     base_file: Annotated[
         str,
         Parameter(
@@ -18,7 +18,8 @@ class CompositionRequest:
     pip_file: Annotated[
         str,
         Parameter(
-            alias="--pip", help="File to use for the overlay video.  Usually the original video"
+            alias="--pip",
+            help="File to use for the overlay video.  Usually the original/source video",
         ),
     ]
 
@@ -48,8 +49,15 @@ class CompositionRequest:
         str | None,
         Parameter(
             alias="-o",
-            help="Name for the combined video file.  It will be written to the folder"
+            help="Name for the combined video file.  It will be written to the folder "
             "defined in --source-dir",
+        ),
+    ] = None
+
+    preview_duration: Annotated[
+        int | None,
+        Parameter(
+            help="Limit the length of the combined video file to N seconds past the time specified in --pip-start"
         ),
     ] = None
 
@@ -111,7 +119,7 @@ class EncodingOptions:
     video_qp: Annotated[
         int,
         Parameter(
-            help="Video quantization parameter (0-51, lower is better)."
+            help="Video quantization parameter (0-51, lower is better)"
             "Used with video_encoder=h264_vaapi for GPU encoding"
         ),
     ] = 28
@@ -119,7 +127,7 @@ class EncodingOptions:
     video_crf: Annotated[
         int,
         Parameter(
-            help="Video constant rate factor (0-51, lower is better)."
+            help="Video constant rate factor (0-51, lower is better)"
             "Used with video_encoder=libx264 for CPU encoding"
         ),
     ] = 23
@@ -132,4 +140,8 @@ class EncodingOptions:
 
 
 class Compositor:
-    pass
+    def __init__(
+        self, pip_options: PipOptions, encoding_options: EncodingOptions
+    ):
+        self.pip_options = pip_options
+        self.encoding_options = encoding_options
