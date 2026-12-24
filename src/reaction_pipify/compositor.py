@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+from datetime import timedelta
+from pathlib import PurePath, PurePosixPath, PureWindowsPath
 from typing import Annotated
 
 from cyclopts import Parameter
@@ -38,7 +40,7 @@ class CompositionInputs:
         Timestamp,
         Parameter(
             alias="--end",
-            help="Time to stop the overlay video.  Format is 'HH:MM:SS.mmm",
+            help="Time to stop the overlay video.  Format is 'HH:MM:SS.mmm'",
             converter=Timestamp.from_tokens,
             n_tokens=1,
             accepts_keys=False,
@@ -56,9 +58,7 @@ class CompositionInputs:
 
     preview_duration: Annotated[
         int | None,
-        Parameter(
-            help="Limit the length of the combined video file to N seconds past the time specified in --pip-start"
-        ),
+        Parameter(help="Preview N seconds from --pip-start, plus up to 10 seconds of lead-in."),
     ] = None
 
 
@@ -106,7 +106,7 @@ class PipOptions:
 class EncodingOptions:
     ffmpeg_runtime: Annotated[
         FFmpegRuntime,
-        Parameter(help="FFMpeg execution environment .e.g Docker or natively run on host machine"),
+        Parameter(help="Run FFmpeg in Docker or directly on the host."),
     ] = FFmpegRuntime.DOCKER
 
     video_encoder: Annotated[
@@ -139,9 +139,122 @@ class EncodingOptions:
     ] = "/dev/dri/renderD128"
 
 
+@dataclass(frozen=True)
+class _Timeline:
+    seek_ms: int
+    start_ms: int
+    end_ms: int
+    duration_ms: int | None
+
+    @classmethod
+    def from_inputs(cls, inputs: CompositionInputs) -> _Timeline:
+        start, end = inputs.pip_start.ms, inputs.pip_end.ms
+        if start < 0 or end <= start:
+            raise ValueError("Require 0 <= --pip-start < --pip-end.")
+        if inputs.preview_duration is None:
+            return cls(0, start, end, None)
+        if inputs.preview_duration <= 0:
+            raise ValueError("--preview-duration must be positive.")
+
+        # Only the base input is seeked. All filters use the resulting preview timeline.
+        lead_in = min(start, 10_000)
+        seek = start - lead_in
+        return cls(seek, lead_in, end - seek, lead_in + inputs.preview_duration * 1000)
+
+
+def _seconds(ms: int) -> str:
+    return f"{ms // 1000}.{ms % 1000:03d}"
+
+
+def _output_name(inputs: CompositionInputs) -> str:
+    if inputs.output_file is not None:
+        return inputs.output_file
+    suffix = "_full_preview" if inputs.preview_duration is not None else "_full"
+    return f"{PurePosixPath(inputs.base_file).stem}{suffix}.mp4"
+
+
 class Compositor:
-    def __init__(
-        self, pip_options: PipOptions, encoding_options: EncodingOptions
-    ):
+    def __init__(self, pip_options: PipOptions, encoding_options: EncodingOptions):
         self.pip_options = pip_options
         self.encoding_options = encoding_options
+
+    def build_command(self, inputs: CompositionInputs, source_dir: str) -> list[str]:
+        """Build an argument vector without accessing the render machine."""
+        if not source_dir:
+            raise ValueError("Set --source-dir on the command line or source-dir in the config.")
+        timeline = _Timeline.from_inputs(inputs)
+        encoding = self.encoding_options
+        runtime, directory = self._runtime(source_dir)
+
+        input_args = ["-hide_banner", "-nostdin"]
+        if encoding.video_encoder == "h264_vaapi":
+            input_args.extend(["-vaapi_device", encoding.vaapi_device])
+        if timeline.seek_ms:
+            seek = Timestamp.from_timedelta(timedelta(milliseconds=timeline.seek_ms))
+            input_args.extend(["-ss", seek.text])
+
+        duration = (
+            ["-t", _seconds(timeline.duration_ms)] if timeline.duration_ms is not None else []
+        )
+
+        # Keep each FFmpeg option next to its value.
+        # fmt: off
+        return [
+            *runtime, *input_args,
+            "-i", str(directory / inputs.base_file),
+            "-i", str(directory / inputs.pip_file),
+            "-filter_complex", self._filters(timeline),
+            "-map", "[vout]",
+            "-map", "[aout]",
+            *self._codec_args(),
+            "-c:a", "aac",
+            "-b:a", encoding.audio_bitrate,
+            "-movflags", "+faststart",
+            *duration,
+            str(directory / _output_name(inputs)),
+        ]
+        # fmt: on
+
+    def _runtime(self, source_dir: str) -> tuple[list[str], PurePath]:
+        if self.encoding_options.ffmpeg_runtime == FFmpegRuntime.HOST:
+            windows = PureWindowsPath(source_dir)
+            return ["ffmpeg"], windows if windows.drive else PurePosixPath(source_dir)
+
+        command = ["docker", "run", "--rm"]
+        if self.encoding_options.video_encoder == "h264_vaapi":
+            command.extend(["--device", "/dev/dri:/dev/dri"])
+        command.extend(["-v", f"{source_dir}:/data", "linuxserver/ffmpeg"])
+        return command, PurePosixPath("/data")
+
+    def _codec_args(self) -> list[str]:
+        encoding = self.encoding_options
+        match encoding.video_encoder:
+            case "h264_vaapi":
+                return ["-c:v", "h264_vaapi", "-rc_mode", "CQP", "-qp", str(encoding.video_qp)]
+            case "libx264":
+                return ["-c:v", "libx264", "-crf", str(encoding.video_crf)]
+            case _:
+                raise ValueError(
+                    f"Unsupported encoder '{encoding.video_encoder}'. Use h264_vaapi or libx264."
+                )
+
+    def _filters(self, timeline: _Timeline) -> str:
+        pip = self.pip_options
+        right = pip.position in (PipPosition.TOP_RIGHT, PipPosition.BOTTOM_RIGHT)
+        bottom = pip.position in (PipPosition.BOTTOM_LEFT, PipPosition.BOTTOM_RIGHT)
+        x = f"W-w-{pip.offset_x}" if right else str(pip.offset_x)
+        y = f"H-h-{pip.offset_y}" if bottom else str(pip.offset_y)
+        start, end = _seconds(timeline.start_ms), _seconds(timeline.end_ms)
+        upload = (
+            ",format=nv12,hwupload" if self.encoding_options.video_encoder == "h264_vaapi" else ""
+        )
+        return (
+            "[0:v]setpts=PTS-STARTPTS[main];"
+            f"[1:v]setpts=PTS-STARTPTS+{start}/TB,scale={pip.width}:-2[pip];"
+            f"[main][pip]overlay={x}:{y}:eof_action=pass:repeatlast=0:"
+            f"enable='between(t,{start},{end})'{upload}[vout];"
+            f"[1:a]aformat=channel_layouts=stereo,volume={pip.volume},"
+            f"adelay={timeline.start_ms}:all=1,atrim=0:{end}[ep_a];"
+            "[0:a][ep_a]amix=inputs=2:duration=first:normalize=0,"
+            "alimiter=limit=0.95:level=0:latency=1[aout]"
+        )

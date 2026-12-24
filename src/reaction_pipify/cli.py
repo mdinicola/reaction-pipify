@@ -1,9 +1,10 @@
+import shlex
 from pathlib import Path
 from typing import Annotated
 
 from cyclopts import App, CycloptsPanel, Parameter, validators
 
-from .compositor import CompositionInputs
+from .compositor import CompositionInputs, Compositor
 from .config import DEFAULT_APP_CONFIG, AppConfig, load_config
 from .defaults import DEFAULT_PROFILE
 from .models import RunMode
@@ -50,9 +51,15 @@ def main(
         ),
     ] = RunMode.PLAN,
 ) -> None:
-    print(composition_inputs)
-    print(app_config)
-    print(mode)
+    if mode == RunMode.PLAN:
+        compositor = Compositor(app_config.pip_options, app_config.encoding_options)
+        try:
+            command = compositor.build_command(composition_inputs, app_config.source_dir or "")
+        except ValueError as e:
+            app.error_console.print(CycloptsPanel(str(e), title="Error", style="red"))
+            raise SystemExit(1) from None
+        print(shlex.join(command))
+        return
 
 
 def run() -> None:

@@ -26,7 +26,7 @@ class FFmpegRuntime(StrEnum):
 class Timestamp:
     text: str
     seconds: float
-    ms: float
+    ms: int
 
     @classmethod
     def from_timedelta(cls, td: timedelta) -> Timestamp:

@@ -16,8 +16,7 @@ class AppConfig:
         str | None,
         Parameter(
             alias=["--src-dir", "-s"],
-            help="Folder containing source files"
-            "Must contain both the base and pip overlay video in the same folder",
+            help="Folder containing both videos. Required in plan mode via CLI or config.",
         ),
     ] = None
 
