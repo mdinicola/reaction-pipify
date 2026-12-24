@@ -5,6 +5,7 @@ from typing import Annotated
 
 from cyclopts import Parameter
 
+from .defaults import DEFAULT_DOCKER_VIDEO_ENCODER, DEFAULT_HOST_VIDEO_ENCODER
 from .models import FFmpegRuntime, PipPosition, Timestamp
 
 
@@ -110,11 +111,12 @@ class EncodingOptions:
     ] = FFmpegRuntime.DOCKER
 
     video_encoder: Annotated[
-        str,
+        str | None,
         Parameter(
-            help="Video encoder to use e.g. h264_vaapi (GPU encoding) or libx264 (CPU encoding)"
+            help=f"Video encoder. Defaults to {DEFAULT_HOST_VIDEO_ENCODER} on the host "
+            f"and {DEFAULT_DOCKER_VIDEO_ENCODER} in Docker."
         ),
-    ] = "h264_vaapi"
+    ] = None
 
     video_qp: Annotated[
         int,
@@ -137,6 +139,14 @@ class EncodingOptions:
     vaapi_device: Annotated[
         str, Parameter(help="Path to the VAAPI device.  Used with video_encoder=h264_vaapi")
     ] = "/dev/dri/renderD128"
+
+    @property
+    def resolved_video_encoder(self) -> str:
+        if self.video_encoder is not None:
+            return self.video_encoder
+        if self.ffmpeg_runtime == FFmpegRuntime.HOST:
+            return DEFAULT_HOST_VIDEO_ENCODER
+        return DEFAULT_DOCKER_VIDEO_ENCODER
 
 
 @dataclass(frozen=True)
@@ -187,7 +197,7 @@ class Compositor:
         runtime, directory = self._runtime(source_dir)
 
         input_args = ["-hide_banner", "-nostdin"]
-        if encoding.video_encoder == "h264_vaapi":
+        if encoding.resolved_video_encoder == "h264_vaapi":
             input_args.extend(["-vaapi_device", encoding.vaapi_device])
         if timeline.seek_ms:
             seek = Timestamp.from_timedelta(timedelta(milliseconds=timeline.seek_ms))
@@ -221,21 +231,21 @@ class Compositor:
             return ["ffmpeg"], windows if windows.drive else PurePosixPath(source_dir)
 
         command = ["docker", "run", "--rm"]
-        if self.encoding_options.video_encoder == "h264_vaapi":
+        if self.encoding_options.resolved_video_encoder == "h264_vaapi":
             command.extend(["--device", "/dev/dri:/dev/dri"])
         command.extend(["-v", f"{source_dir}:/data", "linuxserver/ffmpeg"])
         return command, PurePosixPath("/data")
 
     def _codec_args(self) -> list[str]:
         encoding = self.encoding_options
-        match encoding.video_encoder:
+        match encoding.resolved_video_encoder:
             case "h264_vaapi":
                 return ["-c:v", "h264_vaapi", "-rc_mode", "CQP", "-qp", str(encoding.video_qp)]
             case "libx264":
                 return ["-c:v", "libx264", "-crf", str(encoding.video_crf)]
             case _:
                 raise ValueError(
-                    f"Unsupported encoder '{encoding.video_encoder}'. Use h264_vaapi or libx264."
+                    f"Unsupported encoder '{encoding.resolved_video_encoder}'. Use h264_vaapi or libx264."
                 )
 
     def _filters(self, timeline: _Timeline) -> str:
@@ -246,7 +256,9 @@ class Compositor:
         y = f"H-h-{pip.offset_y}" if bottom else str(pip.offset_y)
         start, end = _seconds(timeline.start_ms), _seconds(timeline.end_ms)
         upload = (
-            ",format=nv12,hwupload" if self.encoding_options.video_encoder == "h264_vaapi" else ""
+            ",format=nv12,hwupload"
+            if self.encoding_options.resolved_video_encoder == "h264_vaapi"
+            else ""
         )
         return (
             "[0:v]setpts=PTS-STARTPTS[main];"

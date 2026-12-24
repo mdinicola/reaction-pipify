@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 from dataclasses import replace
 from io import StringIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from reaction_pipify.cli import app
@@ -82,6 +83,17 @@ class CompositorTests(unittest.TestCase):
         self.assertIn("between(t,4.125,6.000)", graph)
         self.assertIn("adelay=4125:all=1,atrim=0:6.000", graph)
         self.assertEqual(command[-1], "/data/my clip.mov")
+
+    def test_default_encoders(self):
+        docker = self.compositor.build_command(INPUTS, SOURCE)
+        self.assertEqual(option(docker, "-c:v"), "h264_vaapi")
+        host = EncodingOptions(ffmpeg_runtime=FFmpegRuntime.HOST)
+        command = Compositor(PipOptions(), host).build_command(INPUTS, SOURCE)
+        self.assertEqual(option(command, "-c:v"), "libx264")
+        self.assertEqual(option(command, "-crf"), str(host.video_crf))
+        self.assertNotIn("-vaapi_device", command)
+        self.assertNotIn("-qp", command)
+        self.assertNotIn("hwupload", option(command, "-filter_complex"))
 
     def test_runtime_and_encoder_combinations(self):
         for runtime in FFmpegRuntime:
@@ -176,6 +188,32 @@ class PlanCliTests(unittest.TestCase):
         self.assertEqual(command[-1], f"/data/{output}")
         self.assertIn("overlay=40:40:", option(command, "-filter_complex"))
         self.assertIn("volume=0.5,", option(command, "-filter_complex"))
+
+    def test_host_encoder_precedence(self):
+        with TemporaryDirectory() as directory:
+            config = Path(directory) / "config.toml"
+            config.write_text(
+                '[profile.default]\nsource-dir = "/videos"\nvideo-encoder = "h264_vaapi"\n'
+                '[profile.inherited]\nffmpeg-runtime = "host"\n'
+                '[profile.cpu]\nffmpeg-runtime = "host"\nvideo-encoder = "libx264"\n'
+            )
+            for args, expected in [
+                (["--ffmpeg-runtime", "host"], "h264_vaapi"),
+                (["-p", "inherited"], "h264_vaapi"),
+                (["-p", "cpu"], "libx264"),
+                (["-p", "cpu", "--video-encoder", "h264_vaapi"], "h264_vaapi"),
+                (["-p", "inherited", "--video-encoder", "libx264"], "libx264"),
+            ]:
+                with self.subTest(args=args):
+                    with (
+                        redirect_stdout(StringIO()) as stdout,
+                        self.assertRaises(SystemExit) as result,
+                    ):
+                        app.meta([*self.args, "-c", str(config), *args])
+                    self.assertEqual(result.exception.code, 0)
+                    command = shlex.split(stdout.getvalue())
+                    self.assertEqual(command[0], "ffmpeg")
+                    self.assertEqual(option(command, "-c:v"), expected)
 
     @patch("reaction_pipify.config.find_config_file", return_value=None)
     def test_missing_source_dir(self, _find_config):
