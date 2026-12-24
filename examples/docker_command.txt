@@ -1,0 +1,28 @@
+docker run --rm \
+  --device /dev/dri:/dev/dri \
+  -v "/volume1/data/videos:/data" \
+  linuxserver/ffmpeg \
+  -hide_banner -nostdin \
+  -vaapi_device /dev/dri/renderD128 \
+  -i "/data/reaction.mp4" \
+  -i "/data/episode.mp4" \
+  -filter_complex "
+    [0:v]setpts=PTS-STARTPTS[main];
+    [1:v]setpts=PTS-STARTPTS+253.467/TB,scale=976:-2[pip];
+    [main][pip]overlay=W-w-40:H-h-40:
+      eof_action=pass:repeatlast=0:
+      enable='between(t,253.467,3895.900)',
+      format=nv12,hwupload[vout];
+    [1:a]aformat=channel_layouts=stereo,
+      volume=0.7,
+      adelay=253467:all=1,
+      atrim=0:3895.900[ep_a];
+    [0:a][ep_a]amix=inputs=2:duration=first:normalize=0,
+      alimiter=limit=0.95:level=0:latency=1[aout]
+  " \
+  -map "[vout]" \
+  -map "[aout]" \
+  -c:v h264_vaapi -rc_mode CQP -qp 28 \
+  -c:a aac -b:a 192k \
+  -movflags +faststart \
+  /data/reaction_full.mp4
